@@ -12,15 +12,20 @@ from pathlib import Path
 from typing import Literal
 
 import pandas as pd
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
+
+from api.ui import TimingCacheMiddleware, landing_page, mount_docs, to_csv_response, wants_html
 
 from tracker import FX, INSTRUMENTS, ISSUER_TYPES, STATUSES, load
 
 ROOT = Path(__file__).resolve().parents[1]
 DEALS = load()
 SOV = pd.read_csv(ROOT / "data" / "sovereign_auctions.csv")
-VERSION = "1.0.0"
+VERSION = "2.0.0"
+DASHBOARD_URL = "https://india-green-finance-dashboard.onrender.com"
+GITHUB_URL = "https://github.com/mayankmajoka2000-tech/india-green-bond-tracker"
 
 app = FastAPI(
     title="India Green Finance API",
@@ -29,10 +34,26 @@ app = FastAPI(
         "Green bonds, ESG bonds, green loans and sustainability-linked loans raised by Indian issuers, "
         "January 2023 to October 2026, with sovereign green bond auction results and greenium. "
         "Every deal links to its public source. Amounts are converted to USD and INR crore at fixed "
-        "FX rates (see /fx). A curated sample, not a complete market database."
+        "FX rates (see /fx). A curated sample, not a complete market database.\n\n"
+        f"**Live dashboard:** {DASHBOARD_URL}"
     ),
+    docs_url=None, redoc_url=None,
+    contact={"name": "Mayank Majoka", "url": GITHUB_URL, "email": "mayankmajoka2000@gmail.com"},
+    license_info={"name": "Open data · cite the original source_url of each deal"},
+    openapi_tags=[
+        {"name": "Deals", "description": "Search, filter, look up and export individual deals."},
+        {"name": "Analytics", "description": "Totals, rankings, time series and KPI transparency."},
+        {"name": "Sovereign", "description": "Government of India sovereign green bond auctions and greenium."},
+        {"name": "Reference", "description": "Allowed filter values, dataset metadata and FX rates."},
+        {"name": "System", "description": "Health and service status."},
+    ],
 )
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET"], allow_headers=["*"])
+app.add_middleware(TimingCacheMiddleware)
+app.add_middleware(GZipMiddleware, minimum_size=800)
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET"], allow_headers=["*"],
+                   expose_headers=["X-Response-Time"])
+mount_docs(app)
+STARTED = date.today().isoformat()
 
 Instrument = Literal[tuple(INSTRUMENTS)]
 IssuerType = Literal[tuple(ISSUER_TYPES)]
@@ -98,22 +119,45 @@ def _group(df, col):
 
 
 # ------------------------------------------------------------------------ routes
-@app.get("/", tags=["System"])
-def root():
+@app.get("/", tags=["System"], summary="Service status and coverage",
+         description="JSON for API clients. Browsers get a landing page instead; add ?format=json to force JSON.")
+def root(request: Request):
     done = DEALS[DEALS.completed]
+    if wants_html(request):
+        g = SOV.dropna(subset=["greenium_bps"]).greenium_bps.mean()
+        return landing_page(
+            app, request, name="India Green Finance API", icon="₹",
+            tagline=("Deal-level data on India's green bonds, green loans, ESG bonds and sustainability-linked "
+                     "loans, plus every sovereign green bond auction and its greenium. Clean JSON, sourced and free."),
+            accent="#00a888", accent2="#338ced",
+            stats=[("Green & ESG debt", f"${done.usd_mn.sum() / 1000:.2f} bn", f"{len(done)} completed deals"),
+                   ("In rupees", f"₹{done.usd_mn.sum() * FX['INR'] / 10:,.0f} cr", "at fixed approx. FX"),
+                   ("Issuers", str(done.issuer.nunique()), "sovereign, PSU, bank, corporate, municipal"),
+                   ("Avg greenium", f"{g:.1f} bps", "sovereign green G-secs"),
+                   ("Coverage", f"{DEALS.date.min():%Y}–{DEALS.date.max():%Y}", f"{DEALS.date.min():%b %Y} to {DEALS.date.max():%b %Y}, source-linked")],
+            examples={"/deals": "/deals?limit=5", "/deals/{deal_id}": "/deals/SOV-2301",
+                      "/search": "/search?q=solar", "/timeseries": "/timeseries?freq=year&by=instrument",
+                      "/export/deals.csv": "/export/deals.csv?instrument=Green%20loan", "/issuers/{issuer}": "/issuers/Larsen%20%26%20Toubro"},
+            links={"Open live dashboard ↗": DASHBOARD_URL, "Interactive docs": "/docs",
+                   "API reference": "/redoc", "GitHub ↗": GITHUB_URL},
+            sources=["Company and bank press releases, exchange filings and IFC / ADB / World Bank announcements "
+                     "(each deal carries its own source_url)",
+                     "RBI auction results and market reports for sovereign green bond auctions",
+                     "FX: fixed approximate October 2026 rates (GET /fx)"],
+            snippet_path="/summary")
     return {
         "name": "India Green Finance API", "version": VERSION, "status": "operational", "docs": "/docs",
+        "dashboard": DASHBOARD_URL,
         "coverage": {"from": DEALS.date.min().date().isoformat(), "to": DEALS.date.max().date().isoformat(),
                      "deals": len(DEALS), "completed_deals": len(done),
                      "completed_usd_mn": round(float(done.usd_mn.sum()), 1)},
-        "endpoints": ["/deals", "/deals/{deal_id}", "/summary", "/issuers",
-                      "/sovereign/auctions", "/sovereign/greenium", "/sll/kpis", "/fx"],
+        "endpoints": sorted({r.path for r in app.routes if getattr(r, "include_in_schema", False)} - {"/"}),
     }
 
 
 @app.get("/health", tags=["System"])
 def health():
-    return {"status": "healthy", "version": VERSION}
+    return {"status": "healthy", "version": VERSION, "deals_loaded": len(DEALS), "running_since": STARTED}
 
 
 @app.get("/deals", tags=["Deals"], summary="Search and filter deals")
@@ -203,6 +247,111 @@ def sll_kpis():
     return {"count": len(rows), "with_named_kpis": sum(r["kpis_named"] for r in rows), "deals": rows}
 
 
-@app.get("/fx", tags=["System"], summary="FX rates used for conversion (units per USD)")
+@app.get("/fx", tags=["Reference"], summary="FX rates used for conversion (units per USD)")
 def fx():
     return {"units_per_usd": FX, "note": "Fixed approximate Oct 2026 rates; not deal-date rates."}
+
+
+# ------------------------------------------------------------------ v2 additions
+SEARCH_COLS = ["issuer", "sector", "instrument", "lenders_investors", "use_of_proceeds_or_kpis", "pricing", "deal_id"]
+
+
+@app.get("/search", tags=["Deals"], summary="Full-text search across deals",
+         description="Searches issuer, sector, instrument, investors/lenders, pricing and use of proceeds. "
+                     "All words must match (AND). Results are ranked by how many fields match.")
+def search(q: str = Query(..., min_length=2, description="e.g. 'solar', 'IFC', 'transmission sbi'"),
+           limit: int = Query(25, ge=1, le=100)):
+    words = [w.lower() for w in q.split() if w.strip()]
+    text = DEALS[SEARCH_COLS].astype(str).apply(lambda r: " | ".join(r).lower(), axis=1)
+    mask = pd.Series(True, index=DEALS.index)
+    for w in words:
+        mask &= text.str.contains(w, regex=False)
+    hits = DEALS[mask].copy()
+    hits["_score"] = [sum(any(w in str(v).lower() for w in words) for v in row) for row in hits[SEARCH_COLS].values]
+    hits = hits.sort_values(["_score", "usd_mn"], ascending=False)
+    return {"query": q, "count": len(hits), "deals": [_deal(r) for _, r in hits.head(limit).iterrows()]}
+
+
+@app.get("/timeseries", tags=["Analytics"], summary="Issuance over time, optionally split by a dimension",
+         description="Completed deals aggregated by year or quarter, with a running cumulative total. "
+                     "Use `by` to split each period by instrument or issuer type.")
+def timeseries(freq: Literal["year", "quarter"] = "year",
+               by: Literal["instrument", "issuer_type"] | None = None):
+    df = DEALS[DEALS.completed].copy()
+    df["period"] = df.date.dt.year.astype(str) if freq == "year" else \
+        df.date.dt.year.astype(str) + "-Q" + df.date.dt.quarter.astype(str)
+    periods = sorted(df.period.unique())
+    out, cum = [], 0.0
+    for p in periods:
+        g = df[df.period == p]
+        usd = float(g.usd_mn.sum())
+        cum += usd
+        row = {"period": p, "deals": len(g), "usd_mn": round(usd, 1), "cumulative_usd_mn": round(cum, 1)}
+        if by:
+            row["split"] = {str(k): round(float(v), 1) for k, v in g.groupby(by).usd_mn.sum().items()}
+        out.append(row)
+    return {"freq": freq, "by": by, "basis": "Completed deals; USD mn at /fx rates", "series": out}
+
+
+@app.get("/issuers/{issuer}", tags=["Analytics"], summary="Profile of one issuer with all its deals",
+         description="Case-insensitive match on the issuer name, e.g. `REC`, `Government of India`.")
+def issuer_profile(issuer: str):
+    m = DEALS[DEALS.issuer.str.lower() == issuer.lower()]
+    if m.empty:
+        m = DEALS[DEALS.issuer.str.contains(issuer, case=False, regex=False)]
+    if m.empty:
+        raise HTTPException(404, f"No issuer matching '{issuer}'. See GET /issuers")
+    name = m.issuer.iloc[0]
+    m = DEALS[DEALS.issuer == name].sort_values("date")
+    done = m[m.completed]
+    return {"issuer": name, "issuer_type": m.issuer_type.iloc[0], "sectors": sorted(m.sector.unique().tolist()),
+            "deals": len(m), "completed_deals": len(done), "usd_mn": round(float(done.usd_mn.sum()), 1),
+            "inr_crore": round(float(done.usd_mn.sum()) * FX["INR"] / 10, 0),
+            "instruments": sorted(m.instrument.unique().tolist()),
+            "first_deal": m.date.min().date().isoformat(), "latest_deal": m.date.max().date().isoformat(),
+            "history": [_deal(r) for _, r in m.iterrows()]}
+
+
+@app.get("/export/deals.csv", tags=["Deals"], summary="Download deals as CSV",
+         description="Same filters as GET /deals. Opens directly in Excel or Google Sheets.")
+def export_deals(instrument: Instrument | None = None, issuer_type: IssuerType | None = None,
+                 status: Status | None = None, year: int | None = Query(None, ge=2023, le=2030)):
+    df = _filter(DEALS, instrument, issuer_type, status, year).sort_values("date")
+    rows = []
+    for _, r in df.iterrows():
+        d = _deal(r)
+        a = d.pop("amount")
+        rows.append({**{k: d[k] for k in ("deal_id", "date", "issuer", "issuer_type", "sector", "instrument",
+                                           "green_label")},
+                     "currency": a["currency"], "amount_mn": a["millions"], "usd_mn": a["usd_mn"],
+                     "inr_crore": a["inr_crore"],
+                     **{k: d[k] for k in ("tenor_years", "pricing", "lenders_investors", "use_of_proceeds_or_kpis",
+                                          "status", "counted_in_totals", "source_url")}})
+    return to_csv_response(rows, "india-green-finance-deals.csv")
+
+
+@app.get("/reference", tags=["Reference"], summary="Allowed values for every filter")
+def reference():
+    return {"instruments": INSTRUMENTS, "issuer_types": ISSUER_TYPES, "statuses": STATUSES,
+            "completed_statuses": ["Priced", "Signed", "Devolved"],
+            "years": sorted(int(y) for y in DEALS.year.unique()),
+            "sectors": sorted(DEALS.sector.dropna().unique().tolist())}
+
+
+@app.get("/meta", tags=["Reference"], summary="Dataset metadata: fields, coverage and method")
+def meta():
+    return {
+        "dataset": "India Green Finance deals", "version": VERSION, "records": len(DEALS),
+        "coverage": {"from": DEALS.date.min().date().isoformat(), "to": DEALS.date.max().date().isoformat()},
+        "sources": int(DEALS.source_url.nunique()),
+        "fields": {
+            "deal_id": "Stable ID: issuer code + YYMM", "date": "Pricing / signing date (ISO)",
+            "instrument": "Green bond, ESG bond, Sustainability-linked bond/loan, Green loan",
+            "green_label": "Confirmed if the issuer or arranger labelled it green/ESG",
+            "amount.usd_mn": "Amount in USD millions at /fx rates", "amount.inr_crore": "Amount in INR crore",
+            "status": "Priced, Signed, Devolved (counted) · Rejected, Scheduled (not counted)",
+            "source_url": "Public source for the deal"},
+        "method": ("Curated from public announcements. Totals count completed deals only. "
+                   "FX is a fixed approximate rate, not the deal-date rate."),
+        "dashboard": DASHBOARD_URL,
+    }

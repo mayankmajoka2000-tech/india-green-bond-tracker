@@ -74,3 +74,43 @@ def test_every_get_endpoint_without_params():
     for path in ["/", "/health", "/deals", "/deals/REC-2409", "/summary", "/issuers",
                  "/sovereign/auctions", "/sovereign/greenium", "/sll/kpis", "/fx"]:
         assert client.get(path).status_code == 200, path
+
+
+def test_root_html_for_browsers():
+    r = client.get("/", headers={"Accept": "text/html"})
+    assert r.status_code == 200 and "text/html" in r.headers["content-type"]
+    assert "India Green Finance" in r.text and "/search?q=solar" in r.text
+    assert client.get("/", headers={"Accept": "text/html"}, params={"format": "json"}).json()["version"]
+
+
+def test_docs_pages():
+    assert "swagger-ui" in client.get("/docs").text
+    assert client.get("/redoc").status_code == 200
+    assert client.get("/openapi.json").json()["info"]["version"] == "2.0.0"
+
+
+def test_search():
+    b = client.get("/search", params={"q": "larsen"}).json()
+    assert b["count"] == 2
+    assert client.get("/search", params={"q": "zzzznothing"}).json()["count"] == 0
+    assert client.get("/search", params={"q": "a"}).status_code == 422
+
+
+def test_timeseries():
+    b = client.get("/timeseries", params={"freq": "year", "by": "instrument"}).json()
+    assert b["series"][-1]["cumulative_usd_mn"] == round(sum(r["usd_mn"] for r in b["series"]), 1)
+    assert abs(b["series"][-1]["cumulative_usd_mn"] - 6035.0) < 1
+    q = client.get("/timeseries", params={"freq": "quarter"}).json()
+    assert all("-Q" in r["period"] for r in q["series"])
+
+
+def test_issuer_profile_and_export():
+    p = client.get("/issuers/larsen").json()
+    assert p["issuer"] == "Larsen & Toubro" and p["deals"] == 2
+    assert client.get("/issuers/nobody-here").status_code == 404
+    r = client.get("/export/deals.csv", params={"instrument": "Green loan"})
+    assert r.headers["content-type"].startswith("text/csv")
+    assert r.text.count("\n") == 8  # header + 7 green loans
+    assert client.get("/reference").json()["instruments"]
+    assert client.get("/meta").json()["records"] == 25
+    assert "x-response-time" in client.get("/health").headers

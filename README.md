@@ -105,3 +105,10 @@ Bloomberg, LSEG or the Climate Bonds Initiative. Where a source gives no amount,
 
 ---
 *Mayank Majoka, October 2026. Not investment advice.*
+
+## v2.0 (Dec 2026)
+
+- Landing page at `/` for browsers (API clients still get JSON; add `?format=json` to force it), dark-themed `/docs` and `/redoc`.
+- New endpoints: `/search`, `/timeseries`, `/issuers/{issuer}`, `/export/deals.csv`, `/reference`, `/meta`.
+- Gzip compression, `X-Response-Time` header and short public caching.
+- Live dashboard: https://india-green-finance-dashboard.onrender.com (source in `dashboard/`).
