@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>India Green Finance Dashboard</title>
+<meta name="description" content="Live dashboard of India's green bonds, green loans, sustainability-linked loans and sovereign green bond auctions.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+:root{
+  --bg:#0c0e12;--surface:#16191f;--surface2:#1d2129;--line:#2a2f39;--grid:#252a33;
+  --ink:#eef1f5;--ink2:#a9b1bd;--ink3:#727b88;
+  --accent:#00a888;--accent2:#338ced;
+  --c1:#338ced;--c2:#e76624;--c3:#00a888;--c4:#d28e05;--c5:#e24d8b;--c6:#0aac23;
+  --good:#0aac23;--warn:#d28e05;--bad:#eb6263;
+  --r:14px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-serif;font-size:14px;line-height:1.5}
+a{color:var(--accent2);text-decoration:none}a:hover{text-decoration:underline}
+.wrap{max-width:1320px;margin:0 auto;padding:24px 20px 60px}
+header{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;justify-content:space-between;margin-bottom:22px}
+.brand{display:flex;gap:14px;align-items:center}
+.logo{width:44px;height:44px;border-radius:12px;background:linear-gradient(135deg,#00a888,#338ced);display:grid;place-items:center;font-weight:700;font-family:'Space Grotesk';font-size:18px;color:#fff}
+h1{font-family:'Space Grotesk',Inter,sans-serif;font-size:26px;margin:0;letter-spacing:-.02em}
+.sub{color:var(--ink2);margin-top:2px}
+.status{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.pill{display:inline-flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--line);padding:7px 12px;border-radius:999px;color:var(--ink2);font-size:13px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--warn);box-shadow:0 0 0 3px rgba(210,142,5,.18)}
+.dot.ok{background:var(--good);box-shadow:0 0 0 3px rgba(10,172,35,.18)}
+.dot.err{background:var(--bad);box-shadow:0 0 0 3px rgba(235,98,99,.18)}
+.btn{background:var(--surface2);border:1px solid var(--line);color:var(--ink);padding:8px 14px;border-radius:10px;cursor:pointer;font:inherit;font-size:13px}
+.btn:hover{border-color:var(--accent)}
+.filters{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;margin-bottom:18px;position:sticky;top:8px;z-index:5;backdrop-filter:blur(8px)}
+.filters label{color:var(--ink3);font-size:12px;text-transform:uppercase;letter-spacing:.06em;margin-right:-4px}
+select,input[type=search]{background:var(--surface2);color:var(--ink);border:1px solid var(--line);border-radius:9px;padding:7px 10px;font:inherit;font-size:13px}
+input[type=search]{min-width:200px;flex:1}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin-bottom:18px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;position:relative;overflow:hidden}
+.kpi::after{content:"";position:absolute;inset:auto -30px -40px auto;width:120px;height:120px;border-radius:50%;background:radial-gradient(circle,rgba(0,168,136,.12),transparent 70%)}
+.kpi .k{color:var(--ink3);font-size:12px;text-transform:uppercase;letter-spacing:.06em}
+.kpi .v{font-family:'Space Grotesk';font-size:30px;font-weight:700;margin-top:6px;letter-spacing:-.02em}
+.kpi .n{color:var(--ink2);font-size:12.5px;margin-top:2px}
+.grid{display:grid;grid-template-columns:repeat(12,1fr);gap:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;min-width:0}
+.card h2{font-size:15px;margin:0;font-weight:600}
+.card .h{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:12px}
+.card .note{color:var(--ink3);font-size:12px}
+.s4{grid-column:span 4}.s5{grid-column:span 5}.s6{grid-column:span 6}.s7{grid-column:span 7}.s8{grid-column:span 8}.s12{grid-column:span 12}
+@media(max-width:980px){.s4,.s5,.s6,.s7,.s8{grid-column:span 12}}
+.chart{position:relative;height:280px}
+.legend{display:flex;flex-wrap:wrap;gap:12px;margin:-4px 0 10px;color:var(--ink2);font-size:12.5px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:10px;height:10px;border-radius:3px;display:inline-block}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{color:var(--ink3);font-weight:500;text-align:left;font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;padding:9px 10px;border-bottom:1px solid var(--line);cursor:pointer;white-space:nowrap;user-select:none}
+th.num,td.num{text-align:right;font-variant-numeric:tabular-nums}
+td{padding:10px;border-bottom:1px solid var(--grid);vertical-align:top}
+tbody tr{cursor:pointer}tbody tr:hover{background:var(--surface2)}
+.tbl{overflow:auto;max-height:520px}
+.tag{display:inline-block;padding:2px 8px;border-radius:6px;font-size:11.5px;background:var(--surface2);border:1px solid var(--line);color:var(--ink2);white-space:nowrap}
+.st{display:inline-flex;align-items:center;gap:5px;font-size:12px;white-space:nowrap}
+.st::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--ink3)}
+.st.Priced::before,.st.Signed::before{background:var(--good)}.st.Devolved::before{background:var(--warn)}.st.Rejected::before{background:var(--bad)}.st.Scheduled::before{background:var(--accent2)}
+.timeline{display:flex;flex-direction:column;gap:0}
+.tl{display:grid;grid-template-columns:110px 1fr 70px;gap:12px;padding:10px 0;border-bottom:1px solid var(--grid);align-items:start}
+.tl:last-child{border:0}
+.tl .a{font-weight:600}.tl .o{color:var(--ink2);font-size:13px}.tl .t{color:var(--ink3);font-size:12px}
+.gbps{font-family:'Space Grotesk';font-weight:700;text-align:right}
+.gbps small{display:block;font-family:Inter;font-weight:400;color:var(--ink3);font-size:11px}
+.callout{background:linear-gradient(135deg,rgba(0,168,136,.12),rgba(51,140,237,.08));border:1px solid rgba(0,168,136,.35);border-radius:12px;padding:12px 14px;color:var(--ink);font-size:13px;margin-top:12px}
+.sll{display:grid;gap:10px}
+.sllc{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--surface2)}
+.sllc .top{display:flex;justify-content:space-between;gap:8px;font-weight:600}
+.badge{font-size:11.5px;padding:2px 8px;border-radius:999px;white-space:nowrap}
+.badge.y{background:rgba(10,172,35,.15);color:#5fd06f}.badge.n{background:rgba(235,98,99,.15);color:#f08a8b}
+.tip{position:fixed;pointer-events:none;background:#0b0d10;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:12.5px;z-index:50;display:none;box-shadow:0 8px 30px rgba(0,0,0,.4)}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:60;padding:20px}
+.modal.on{display:flex}
+.mbox{background:var(--surface);border:1px solid var(--line);border-radius:16px;max-width:640px;width:100%;padding:22px;max-height:88vh;overflow:auto}
+.mbox h3{margin:0 0 4px;font-family:'Space Grotesk';font-size:21px}
+.dl{display:grid;grid-template-columns:150px 1fr;gap:8px 14px;margin-top:14px;font-size:13.5px}
+.dl dt{color:var(--ink3)}.dl dd{margin:0}
+.loader{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:100;color:var(--ink2);text-align:center;padding:20px}
+.spin{width:42px;height:42px;border:3px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:s 1s linear infinite}
+@keyframes s{to{transform:rotate(360deg)}}
+footer{margin-top:28px;color:var(--ink3);font-size:12.5px;display:flex;flex-wrap:wrap;gap:8px 18px;justify-content:space-between}
+.empty{color:var(--ink3);padding:30px;text-align:center}
+</style>
+</head>
+<body>
+<div class="loader" id="loader"><div class="spin"></div><div><b style="color:var(--ink)">Loading live data…</b><br><span id="loadmsg">Connecting to the India Green Finance API. If it has been idle, the free server takes 30–60 seconds to wake up.</span></div></div>
+
+<div class="wrap">
+<header>
+  <div class="brand"><div class="logo">GF</div><div><h1>India Green Finance Dashboard</h1><div class="sub">Green bonds, green loans, sustainability-linked loans and sovereign green bond auctions</div></div></div>
+  <div class="status"><span class="pill"><span class="dot" id="apidot"></span><span id="apitxt">Connecting…</span></span><button class="btn" id="csv">⬇ Download CSV</button><a class="btn" href="https://india-green-finance-api.onrender.com/docs" target="_blank" rel="noopener">API docs ↗</a></div>
+</header>
+
+<div class="filters">
+  <label>Instrument</label><select id="fInst"><option value="">All</option></select>
+  <label>Issuer type</label><select id="fType"><option value="">All</option></select>
+  <label>Year</label><select id="fYear"><option value="">All</option></select>
+  <label>Status</label><select id="fStat"><option value="completed">Completed only</option><option value="">All</option></select>
+  <input type="search" id="fQ" placeholder="Search issuer, sector, investor…">
+  <button class="btn" id="reset">Reset</button>
+</div>
+
+<div class="kpis" id="kpis"></div>
+
+<div class="grid">
+  <div class="card s8"><div class="h"><h2>Green &amp; ESG debt raised by year</h2><span class="note">USD mn, stacked by instrument</span></div><div class="legend" id="lgYear"></div><div class="chart"><canvas id="cYear"></canvas></div></div>
+  <div class="card s4"><div class="h"><h2>By instrument</h2><span class="note">USD mn</span></div><div class="chart"><canvas id="cInst"></canvas></div></div>
+
+  <div class="card s6"><div class="h"><h2>Top issuers</h2><span class="note">USD mn raised</span></div><div class="chart" style="height:340px"><canvas id="cIss"></canvas></div></div>
+  <div class="card s6"><div class="h"><h2>By issuer type</h2><span class="note">USD mn · deals</span></div><div class="chart" style="height:340px"><canvas id="cType"></canvas></div></div>
+
+  <div class="card s7"><div class="h"><h2>Sovereign green bond auctions</h2><span class="note">Greenium = yield discount vs comparable G-sec</span></div><div class="timeline" id="auctions"></div><div class="callout" id="greenTake"></div></div>
+  <div class="card s5"><div class="h"><h2>Greenium history</h2><span class="note">basis points</span></div><div class="chart" style="height:220px"><canvas id="cGreen"></canvas></div>
+    <div class="h" style="margin-top:18px"><h2>Sustainability-linked loan KPI transparency</h2></div><div class="sll" id="sll"></div></div>
+
+  <div class="card s12"><div class="h"><h2>All deals</h2><span class="note" id="dcount"></span></div><div class="tbl"><table id="deals"><thead><tr>
+    <th data-k="date">Date</th><th data-k="issuer">Issuer</th><th data-k="issuer_type">Type</th><th data-k="instrument">Instrument</th><th data-k="sector">Sector</th><th data-k="usd" class="num">USD mn</th><th data-k="inr" class="num">₹ crore</th><th data-k="tenor_years">Tenor (y)</th><th data-k="status">Status</th><th>Source</th>
+  </tr></thead><tbody></tbody></table></div></div>
+</div>
+
+<footer><span>Data: <a href="https://india-green-finance-api.onrender.com" target="_blank" rel="noopener">India Green Finance API</a> · USD conversion at fixed approximate rates (see /fx) · Totals count completed deals (Priced, Signed, Devolved)</span><span>Built by Mayank Majoka · <a href="https://github.com/mayankmajoka2000-tech/india-green-bond-tracker" target="_blank" rel="noopener">GitHub</a></span></footer>
+</div>
+
+<div class="tip" id="tip"></div>
+<div class="modal" id="modal"><div class="mbox" id="mbox"></div></div>
+
+<script>
+const API='https://india-green-finance-api.onrender.com';
+const PAL=['#338ced','#e76624','#00a888','#d28e05','#e24d8b','#0aac23'];
+const INST=['Green bond','Green loan','Sustainability-linked loan','ESG bond'];
+const TYPES=['Sovereign','Corporate','PSU NBFC','Bank','Municipal'];
+const COMPLETED=['Priced','Signed','Devolved'];
+const css=getComputedStyle(document.documentElement);
+const INK2=css.getPropertyValue('--ink2').trim(),GRID=css.getPropertyValue('--grid').trim(),SURF=css.getPropertyValue('--surface').trim();
+const instColor=i=>PAL[INST.indexOf(i)>=0?INST.indexOf(i):5];
+const fmt=(n,d=0)=>n==null||isNaN(n)?'—':Number(n).toLocaleString('en-IN',{maximumFractionDigits:d,minimumFractionDigits:d});
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let DEALS=[],AUCT=null,GREEN=null,SLL=null,charts={},sortK='date',sortD=-1,view=[];
+
+Chart.defaults.color=INK2;Chart.defaults.font.family='Inter';Chart.defaults.font.size=12;
+Chart.defaults.borderColor=GRID;
+const tipCfg={backgroundColor:'#0b0d10',borderColor:'#2a2f39',borderWidth:1,padding:10,cornerRadius:8,titleColor:'#eef1f5',bodyColor:'#a9b1bd',displayColors:true,boxPadding:4};
+
+async function get(path,tries=4){
+  for(let i=0;i<tries;i++){
+    try{const r=await fetch(API+path,{cache:'no-store'});if(r.ok)return r.json();}catch(e){}
+    document.getElementById('loadmsg').textContent='Server is waking up… retrying ('+(i+1)+'/'+tries+')';
+    await new Promise(r=>setTimeout(r,8000));
+  }
+  throw new Error('API unreachable: '+path);
+}
+
+async function init(){
+  try{
+    const [d,a,g,s]=await Promise.all([get('/deals?limit=500&sort=date'),get('/sovereign/auctions'),get('/sovereign/greenium'),get('/sll/kpis')]);
+    DEALS=d.deals.map(x=>({...x,usd:x.amount?.usd_mn,inr:x.amount?.inr_crore,year:+x.date.slice(0,4)}));
+    AUCT=a.auctions;GREEN=g;SLL=s;
+    document.getElementById('apidot').className='dot ok';
+    document.getElementById('apitxt').textContent='Live · '+DEALS.length+' deals · updated to '+DEALS.map(x=>x.date).sort().pop();
+    fillFilters();renderStatic();render();
+  }catch(e){
+    document.getElementById('apidot').className='dot err';document.getElementById('apitxt').textContent='API offline';
+    document.getElementById('loadmsg').innerHTML='Could not reach the API. <a href="" onclick="location.reload()">Try again</a>';return;
+  }
+  document.getElementById('loader').style.display='none';
+}
+
+function fillFilters(){
+  const add=(id,vals)=>{const s=document.getElementById(id);vals.forEach(v=>s.insertAdjacentHTML('beforeend',`<option>${esc(v)}</option>`))};
+  add('fInst',[...new Set(DEALS.map(x=>x.instrument))].sort((a,b)=>INST.indexOf(a)-INST.indexOf(b)));
+  add('fType',[...new Set(DEALS.map(x=>x.issuer_type))].sort((a,b)=>TYPES.indexOf(a)-TYPES.indexOf(b)));
+  add('fYear',[...new Set(DEALS.map(x=>x.year))].sort());
+  ['fInst','fType','fYear','fStat'].forEach(id=>document.getElementById(id).onchange=render);
+  document.getElementById('fQ').oninput=render;
+  document.getElementById('reset').onclick=()=>{['fInst','fType','fYear'].forEach(i=>document.getElementById(i).value='');document.getElementById('fStat').value='completed';document.getElementById('fQ').value='';render()};
+}
+
+function filtered(){
+  const i=fInst.value,t=fType.value,y=fYear.value,s=fStat.value,q=fQ.value.trim().toLowerCase();
+  return DEALS.filter(x=>(!i||x.instrument===i)&&(!t||x.issuer_type===t)&&(!y||x.year==y)&&(s!=='completed'||COMPLETED.includes(x.status))&&
+    (!q||[x.issuer,x.sector,x.lenders_investors,x.use_of_proceeds_or_kpis,x.instrument].join(' ').toLowerCase().includes(q)));
+}
+
+function sum(a,f){return a.reduce((s,x)=>s+(+f(x)||0),0)}
+function group(a,k){const m=new Map();a.forEach(x=>{const g=typeof k==='function'?k(x):x[k];if(!m.has(g))m.set(g,[]);m.get(g).push(x)});return m}
+
+function render(){
+  view=filtered();
+  const usd=sum(view,x=>x.usd),inr=sum(view,x=>x.inr),iss=new Set(view.map(x=>x.issuer)).size;
+  const big=view.slice().sort((a,b)=>(b.usd||0)-(a.usd||0))[0];
+  document.getElementById('kpis').innerHTML=[
+    ['Total raised','$'+fmt(usd/1000,2)+' bn','USD, '+view.length+' deals'],
+    ['In rupees','₹'+fmt(inr)+' cr','at fixed approx. FX'],
+    ['Issuers',fmt(iss),'distinct borrowers'],
+    ['Largest deal',big?'$'+fmt(big.usd)+' mn':'—',big?esc(big.issuer)+' · '+big.date.slice(0,4):''],
+    ['Avg sovereign greenium',fmt(GREEN.average_bps,1)+' bps',GREEN.observations.length+' auctions with a greenium'],
+  ].map(([k,v,n])=>`<div class="kpi"><div class="k">${k}</div><div class="v">${v}</div><div class="n">${n}</div></div>`).join('');
+
+  // year x instrument stacked
+  const years=[...new Set(view.map(x=>x.year))].sort();
+  const insts=INST.filter(i=>view.some(x=>x.instrument===i));
+  document.getElementById('lgYear').innerHTML=insts.map(i=>`<span><i style="background:${instColor(i)}"></i>${i}</span>`).join('');
+  draw('cYear',{type:'bar',data:{labels:years,datasets:insts.map(i=>({label:i,data:years.map(y=>sum(view.filter(x=>x.year===y&&x.instrument===i),x=>x.usd)),backgroundColor:instColor(i),borderColor:SURF,borderWidth:{top:2},borderRadius:4,borderSkipped:'bottom',maxBarThickness:56}))},
+    options:base({stacked:true,yt:v=>'$'+fmt(v),tip:c=>`${c.dataset.label}: $${fmt(c.raw,1)} mn`,footer:it=>'Total: $'+fmt(sum(it,x=>x.raw),1)+' mn'})});
+
+  const bi=insts.map(i=>({k:i,v:sum(view.filter(x=>x.instrument===i),x=>x.usd),n:view.filter(x=>x.instrument===i).length}));
+  hbar('cInst',bi,b=>instColor(b.k));
+  const bt=TYPES.filter(t=>view.some(x=>x.issuer_type===t)).map(t=>({k:t,v:sum(view.filter(x=>x.issuer_type===t),x=>x.usd),n:view.filter(x=>x.issuer_type===t).length})).sort((a,b)=>b.v-a.v);
+  hbar('cType',bt,()=>PAL[2]);
+  const bs=[...group(view,'issuer')].map(([k,a])=>({k,v:sum(a,x=>x.usd),n:a.length})).sort((a,b)=>b.v-a.v).slice(0,10);
+  hbar('cIss',bs,()=>PAL[0]);
+  table();
+}
+
+function base({stacked=false,yt=v=>v,tip,footer,horizontal=false}){
+  const val={stacked,grid:{color:GRID,drawTicks:false},border:{display:false},ticks:{callback:yt,padding:8,maxRotation:0,autoSkipPadding:14}};
+  const cat={stacked,grid:{display:false},border:{color:'#3a404b'},ticks:{padding:6}};
+  return{responsive:true,maintainAspectRatio:false,indexAxis:horizontal?'y':'x',interaction:{mode:horizontal?'nearest':'index',intersect:horizontal},
+    plugins:{legend:{display:false},tooltip:{...tipCfg,callbacks:{label:tip,footer}}},
+    scales:horizontal?{x:val,y:cat}:{x:cat,y:val}};
+}
+function hbar(id,rows,col){
+  draw(id,{type:'bar',data:{labels:rows.map(r=>r.k),datasets:[{data:rows.map(r=>r.v),backgroundColor:rows.map(col),borderRadius:4,borderSkipped:'start',maxBarThickness:26,n:rows.map(r=>r.n)}]},
+    options:{...base({horizontal:true,yt:v=>'$'+fmt(v),tip:c=>`$${fmt(c.raw,1)} mn · ${c.dataset.n[c.dataIndex]} deal${c.dataset.n[c.dataIndex]>1?'s':''}`}),
+      plugins:{legend:{display:false},tooltip:{...tipCfg,displayColors:false,callbacks:{label:c=>`$${fmt(c.raw,1)} mn · ${c.dataset.n[c.dataIndex]} deal${c.dataset.n[c.dataIndex]>1?'s':''}`}}},
+      onClick:(e,el)=>{if(!el.length)return;const k=rows[el[0].index].k;if(id==='cInst')fInst.value=k;else if(id==='cType')fType.value=k;else fQ.value=k;render()},
+      onHover:(e,el)=>e.native.target.style.cursor=el.length?'pointer':'default'}});
+}
+function draw(id,cfg){if(charts[id])charts[id].destroy();charts[id]=new Chart(document.getElementById(id),cfg)}
+
+function renderStatic(){
+  document.getElementById('auctions').innerHTML=AUCT.map(a=>`<div class="tl"><div><div class="a">${esc(a.auction)}</div><div class="t">${[a.tenor,a.notified_inr_crore?'₹'+fmt(a.notified_inr_crore)+' cr':''].filter(Boolean).map(esc).join(' · ')}</div></div>
+    <div><div class="o">${esc(a.outcome)}</div><div class="t">${esc(a.takeaway||'')}${a.source_url?` · <a href="${esc(a.source_url)}" target="_blank" rel="noopener">source</a>`:''}</div></div>
+    <div class="gbps">${a.greenium_bps!=null?fmt(a.greenium_bps)+'<small>bps</small>':'<small>no greenium</small>'}</div></div>`).join('');
+  document.getElementById('greenTake').innerHTML='<b>What it means:</b> '+esc(GREEN.takeaway);
+  draw('cGreen',{type:'bar',data:{labels:GREEN.observations.map(o=>o.auction),datasets:[{data:GREEN.observations.map(o=>o.greenium_bps),backgroundColor:PAL[2],borderRadius:4,borderSkipped:'bottom',maxBarThickness:48}]},
+    options:{...base({yt:v=>v+' bps',tip:c=>`${c.raw} bps greenium`}),plugins:{legend:{display:false},tooltip:{...tipCfg,displayColors:false,callbacks:{label:c=>`${c.raw} bps (${GREEN.observations[c.dataIndex].tenor})`}}}}});
+  document.getElementById('sll').innerHTML=SLL.deals.map(d=>`<div class="sllc"><div class="top"><span>${esc(d.issuer)} · $${fmt(d.usd_mn)} mn</span><span class="badge ${d.kpis_named?'y':'n'}">${d.kpis_named?'✓ KPIs named':'✕ KPIs not disclosed'}</span></div>
+    <div class="t" style="color:var(--ink2);font-size:12.5px;margin-top:4px">${esc(d.kpi_disclosure)} · <a href="${esc(d.source_url)}" target="_blank" rel="noopener">source</a></div></div>`).join('')+
+    `<div class="note">${SLL.with_named_kpis} of ${SLL.count} sustainability-linked loans name their KPIs publicly.</div>`;
+}
+
+function table(){
+  const rows=view.slice().sort((a,b)=>{const x=a[sortK],y=b[sortK];return (x>y?1:x<y?-1:0)*sortD});
+  document.getElementById('dcount').textContent=rows.length+' deals · click a row for details · click a header to sort';
+  document.querySelector('#deals tbody').innerHTML=rows.length?rows.map(x=>`<tr data-id="${esc(x.deal_id)}"><td>${x.date}</td><td><b>${esc(x.issuer)}</b></td><td><span class="tag">${esc(x.issuer_type)}</span></td>
+    <td><span style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap"><i style="width:9px;height:9px;border-radius:3px;background:${instColor(x.instrument)};display:inline-block"></i>${esc(x.instrument)}</span></td><td>${esc(x.sector)}</td>
+    <td class="num">${fmt(x.usd,1)}</td><td class="num">${fmt(x.inr)}</td><td>${esc(x.tenor_years||'—')}</td><td><span class="st ${esc(x.status)}">${esc(x.status)}</span></td>
+    <td><a href="${esc(x.source_url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">link ↗</a></td></tr>`).join(''):'<tr><td colspan="10" class="empty">No deals match these filters.</td></tr>';
+  document.querySelectorAll('#deals tbody tr[data-id]').forEach(tr=>tr.onclick=()=>openDeal(tr.dataset.id));
+}
+document.querySelectorAll('#deals th[data-k]').forEach(th=>th.onclick=()=>{const k=th.dataset.k;sortD=sortK===k?-sortD:-1;sortK=k;table()});
+
+function openDeal(id){
+  const x=DEALS.find(d=>d.deal_id===id);if(!x)return;
+  const f=[['Deal ID',x.deal_id],['Date',x.date],['Issuer type',x.issuer_type],['Sector',x.sector],['Instrument',x.instrument],['Green label',x.green_label],['Amount',`${fmt(x.amount.millions)} mn ${x.amount.currency} · $${fmt(x.usd,1)} mn · ₹${fmt(x.inr)} cr`],
+    ['Tenor',x.tenor_years?x.tenor_years+' years':'—'],['Pricing',x.pricing||'—'],['Lenders / investors',x.lenders_investors||'—'],['Use of proceeds / KPIs',x.use_of_proceeds_or_kpis||'—'],['Status',x.status],['Counted in totals',x.counted_in_totals?'Yes':'No']];
+  document.getElementById('mbox').innerHTML=`<div style="display:flex;justify-content:space-between;gap:10px"><div><h3>${esc(x.issuer)}</h3><div class="sub">${esc(x.instrument)} · ${x.date}</div></div><button class="btn" onclick="modal.classList.remove('on')">✕</button></div>
+    <dl class="dl">${f.map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}<dt>Source</dt><dd><a href="${esc(x.source_url)}" target="_blank" rel="noopener">${esc(x.source_url)}</a></dd></dl>`;
+  modal.classList.add('on');
+}
+modal.onclick=e=>{if(e.target===modal)modal.classList.remove('on')};
+document.addEventListener('keydown',e=>{if(e.key==='Escape')modal.classList.remove('on')});
+
+document.getElementById('csv').onclick=()=>{
+  const cols=['deal_id','date','issuer','issuer_type','sector','instrument','green_label','usd','inr','tenor_years','pricing','lenders_investors','use_of_proceeds_or_kpis','status','source_url'];
+  const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+  const csv=[cols.join(','),...view.map(x=>cols.map(c=>q(x[c])).join(','))].join('\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='india-green-finance-deals.csv';a.click();
+};
+init();
+</script>
+</body>
+</html>

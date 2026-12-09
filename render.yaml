@@ -9,3 +9,10 @@ services:
     envVars:
       - key: PYTHON_VERSION
         value: 3.12.7
+
+  # Interactive dashboard (static site) that reads the API above.
+  - type: web
+    name: india-green-finance-dashboard
+    runtime: static
+    buildCommand: echo "static dashboard, no build"
+    staticPublishPath: ./dashboard
