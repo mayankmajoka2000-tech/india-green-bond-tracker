@@ -1,5 +1,5 @@
 name: Deploy dashboard to GitHub Pages
-# Pages source: Settings -> Pages -> GitHub Actions
+# Pages source: Settings -> Pages -> GitHub Actions (enabled Dec 2026)
 
 on:
   push:
