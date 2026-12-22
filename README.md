@@ -111,4 +111,4 @@ Bloomberg, LSEG or the Climate Bonds Initiative. Where a source gives no amount,
 - Landing page at `/` for browsers (API clients still get JSON; add `?format=json` to force it), dark-themed `/docs` and `/redoc`.
 - New endpoints: `/search`, `/timeseries`, `/issuers/{issuer}`, `/export/deals.csv`, `/reference`, `/meta`.
 - Gzip compression, `X-Response-Time` header and short public caching.
-- Live dashboard: https://india-green-finance-dashboard.onrender.com (source in `dashboard/`).
+- Live dashboard: https://mayankmajoka2000-tech.github.io/india-green-bond-tracker/ (source in `dashboard/`).

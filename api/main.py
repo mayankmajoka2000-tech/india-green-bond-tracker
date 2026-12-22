@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DEALS = load()
 SOV = pd.read_csv(ROOT / "data" / "sovereign_auctions.csv")
 VERSION = "2.0.0"
-DASHBOARD_URL = "https://india-green-finance-dashboard.onrender.com"
+DASHBOARD_URL = "https://mayankmajoka2000-tech.github.io/india-green-bond-tracker/"
 GITHUB_URL = "https://github.com/mayankmajoka2000-tech/india-green-bond-tracker"
 
 app = FastAPI(
